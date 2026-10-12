@@ -6,6 +6,7 @@
  */
 
 import { server, DataListener, type CEEDevice, type Stream, type Channel } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 let testingSerial: string | null = null;
 
@@ -348,7 +349,7 @@ document.addEventListener('DOMContentLoaded', () => {
   server.connect();
 
   server.disconnected.subscribe(() => {
-    document.body.innerHTML = '<h1>Disconnected</h1>';
+    renderConnectFailure(document.body);
   });
 
   server.devicesChanged.subscribe(chooseDevice);

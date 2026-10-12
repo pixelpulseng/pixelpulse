@@ -22,6 +22,7 @@
  */
 
 import { server, Listener, type CEEDevice, type Channel, type Stream } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 // Calibration set indexes (match m1k.hpp / libsmu):
 // 0: A measure V   1: A measure I   2: A source V   3: A source I
@@ -448,6 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
   server.connect();
   server.connected.subscribe(() => hide('no-connect'));
   server.disconnected.subscribe(() => {
+    renderConnectFailure(el('no-connect'), 'h2');
     show('no-connect');
     hide('wizard');
     device = null;

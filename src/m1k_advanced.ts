@@ -5,6 +5,7 @@
  */
 
 import { server, type CEEDevice } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 import { readVBUS } from './m1k-power.js';
 
 // --- Helpers ---
@@ -323,6 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
   server.disconnected.subscribe(() => {
     hide('device-info');
     hide('no-device');
+    renderConnectFailure(el('no-connect'), 'h2');
     show('no-connect');
     device = null;
     if (autoRefreshTimer !== null) {

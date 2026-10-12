@@ -8,6 +8,7 @@ import {
   type Device, type CEEDevice, type BootloaderDevice,
   server,
 } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 const LATEST_FIRMWARE = '1.2';
 const LATEST_CONNECT = '1.3';
@@ -73,7 +74,9 @@ export function initSession(sessionParams: SessionParams): void {
   server.disconnected.subscribe(() => {
     const errorOverlay = $('error-overlay');
     hideChildren(errorOverlay);
-    show($('connectError'));
+    const connectError = $('connectError');
+    if (connectError) renderConnectFailure(connectError);
+    show(connectError);
     fadeIn(errorOverlay);
     params.reset();
   });

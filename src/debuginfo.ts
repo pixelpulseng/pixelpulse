@@ -4,6 +4,7 @@
  */
 
 import { server, type CEEDevice } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 function hex(n: number): string {
   return n.toString(16).padStart(2, '0');
@@ -96,11 +97,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   server.connect();
   server.disconnected.subscribe(() => {
-    document.body.innerHTML = `
-      <h1>Nonolith Connect not found</h1>
-      <p>Make sure it is running or
-      <a href="http://www.nonolithlabs.com/connect/">Install it</a></p>
-      <p>Platform: ${navigator.userAgent}</p>`;
+    renderConnectFailure(document.body);
+    const platform = document.createElement('p');
+    platform.textContent = `Platform: ${navigator.userAgent}`;
+    document.body.append(platform);
   });
   server.connected.subscribe(update);
   server.devicesChanged.subscribe(chooseDevice);

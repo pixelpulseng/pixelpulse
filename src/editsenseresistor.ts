@@ -4,6 +4,7 @@
  */
 
 import { server, type CEEDevice } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 interface EepromData {
   current_gain_a: number;
@@ -127,10 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   server.connect();
   server.disconnected.subscribe(() => {
-    section.innerHTML = `
-      <h1>Nonolith Connect not found</h1>
-      <div><p>Make sure it is running or
-      <a href="http://www.nonolithlabs.com/connect/">Install it</a></p></div>`;
+    renderConnectFailure(section);
   });
   server.connected.subscribe(update);
   server.devicesChanged.subscribe(chooseDevice);

@@ -7,6 +7,7 @@
  */
 
 import { server, Device, BootloaderDevice } from './dataserver.js';
+import { renderConnectFailure } from './connect-failure.js';
 
 interface FirmwareImage {
   fwVersion: string;
@@ -64,6 +65,8 @@ class FirmwareUpdateApp {
       hideElement('no-devices');
       hideElement('multi-device-note');
       hideElement('device-info');
+      const noConnect = document.getElementById('no-connect');
+      if (noConnect) renderConnectFailure(noConnect, 'h2');
       showElement('no-connect');
     });
 

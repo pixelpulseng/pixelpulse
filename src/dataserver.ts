@@ -32,7 +32,8 @@ export function webusbSupported(): boolean {
 
 export type BackendChoice =
   | { kind: 'webusb' }
-  | { kind: 'websocket'; host: string }
+  // fallback: chosen only because this browser lacks WebUSB
+  | { kind: 'websocket'; host: string; fallback?: boolean }
   | { kind: 'sim' }
   | { kind: 'audio' };
 
@@ -52,7 +53,7 @@ export function chooseBackend(): BackendChoice {
   }
 
   if (isSupported()) return { kind: 'webusb' };
-  return { kind: 'websocket', host: 'localhost:9003' };
+  return { kind: 'websocket', host: 'localhost:9003', fallback: true };
 }
 
 export const backend: BackendChoice = chooseBackend();
