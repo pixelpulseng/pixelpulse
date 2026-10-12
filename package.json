@@ -12,14 +12,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/i-infra/pixelpulse.git"
+    "url": "git+https://github.com/pixelpulseng/pixelpulse.git"
   },
   "keywords": [],
   "author": "i-infra",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/i-infra/pixelpulse/issues"
+    "url": "https://github.com/pixelpulseng/pixelpulse/issues"
   },
   "homepage": "https://github.com/pixelpulseng/pixelpulse#readme",
   "devDependencies": {
