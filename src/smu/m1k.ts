@@ -285,6 +285,9 @@ export class M1KDevice extends StreamingDevice {
     this.capture_i = this.capture_o = 0;
     this.resetLeadTracking();
 
+    // Sources are reset to constant 0 in HI_Z; reset the requested modes to match
+    this.mode = [M1KMode.HI_Z, M1KMode.HI_Z];
+
     this.channels.push(this.channelA);
     this.channelA.source = makeConstantSource(0, 0);
     this.channelA.streams.push(this.channelAV, this.channelAI);
@@ -320,6 +323,15 @@ export class M1KDevice extends StreamingDevice {
   // --- Mode control ---
 
   async setMode(channel: 0 | 1, mode: M1KMode): Promise<void> {
+    await this.writeMode(channel, mode);
+    this.mode[channel] = mode;
+  }
+
+  /**
+   * Program a channel's mode into the hardware without changing the
+   * requested mode in `this.mode`, which onStartCapture re-applies.
+   */
+  private async writeMode(channel: 0 | 1, mode: M1KMode): Promise<void> {
     const split = mode === M1KMode.HI_Z_SPLIT || mode === M1KMode.SVMI_SPLIT || mode === M1KMode.SIMV_SPLIT;
     const baseModeForPset = mode % 3; // 0=HI_Z, 1=SVMI, 2=SIMV
     const pset = baseModeForPset === 2 ? 0x7f7f : baseModeForPset === 1 ? 0x0000 : 0x3000;
@@ -335,8 +347,6 @@ export class M1KDevice extends StreamingDevice {
       const pin = channel === 0 ? PIN.CHA_SPLIT : PIN.CHB_SPLIT;
       await this.usb.controlOut(0x40, 0x51, pin, 0);
     }
-
-    this.mode[channel] = mode;
 
     // Update frontend cache to match what firmware set_mode() does to the GPIO pins
     // Firmware set_mode: DISABLED => feedback on (PBx clear), output_en off (PBx set)
@@ -410,9 +420,9 @@ export class M1KDevice extends StreamingDevice {
     // Stop sampling
     await this.usb.controlOut(0x40, 0xc5, 0, 0);
 
-    // Reset modes to HI_Z
-    await this.setMode(0, M1KMode.HI_Z);
-    await this.setMode(1, M1KMode.HI_Z);
+    // Put the hardware in HI_Z, keeping the requested modes for the next start
+    await this.writeMode(0, M1KMode.HI_Z);
+    await this.writeMode(1, M1KMode.HI_Z);
 
     // Abort pending bulk transfers and return to the non-streaming alt setting
     await this.usb.abortTransfers(0);
