@@ -20,7 +20,7 @@ Pixelpulse is a static web app with interchangeable device backends:
   drivers — plug in the device, click "Connect USB device…", done. No
   install, no daemon. M1K units need firmware with WebUSB descriptors,
   which can be flashed in-browser via `fwupdate.html`.
-- **WebSocket**: the [nonolith-connect](https://github.com/nonolith/connect)
+- **WebSocket**: the [nonolith-connect](https://github.com/pixelpulseng/connect-rs)
   daemon (with M1K support) on `localhost:9003` — for multi-client sharing,
   remote (LAN) operation, and non-WebUSB browsers (Firefox, Safari). Force it
   with `#connect` (or `?server=host:port`); browsers permit `ws://localhost`

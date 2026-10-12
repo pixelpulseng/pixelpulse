@@ -8,7 +8,7 @@ import {
   type Device, type CEEDevice, type BootloaderDevice,
   server,
 } from './dataserver.js';
-import { renderConnectFailure } from './connect-failure.js';
+import { CONNECT_URL, renderConnectFailure } from './connect-failure.js';
 
 const LATEST_FIRMWARE = '1.2';
 const LATEST_CONNECT = '1.3';
@@ -175,8 +175,8 @@ export function checkUpdate(connectVersion: string, fwVersion: string): void {
   const connectUpdate = LATEST_CONNECT > connectVersion;
   const fwUpdate = LATEST_FIRMWARE > fwVersion;
 
-  const connectURL = 'http://www.nonolithlabs.com/connect/';
-  const fwURL = 'http://www.nonolithlabs.com/cee/firmware';
+  const connectURL = CONNECT_URL;
+  const fwURL = 'https://github.com/nonolith/cee-firmware';
 
   const notifyEl = $('update-notify');
   if (!notifyEl) return;

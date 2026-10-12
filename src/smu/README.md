@@ -3,7 +3,7 @@
 A self-contained TypeScript library that talks to Nonolith CEE and Analog
 Devices ADALM1000 source-measure units directly from the browser over
 WebUSB. It is a port of the device layer of the
-[Nonolith Connect](https://github.com/nonolith/connect) daemon
+[Nonolith Connect](https://github.com/i-infra/connect) daemon
 (`cee.cpp`, `m1k.cpp`, `bootloader.cpp`, `streaming_device/`), with the
 WebSocket/REST plumbing replaced by an in-process typed event API.
 
