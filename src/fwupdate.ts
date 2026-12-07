@@ -106,7 +106,7 @@ class FirmwareUpdateApp {
   private async loadFirmware(image: string): Promise<void> {
     if (/(\w[\w.]+\/)+\w[\w.]+/.test(image)) {
       try {
-        const response = await fetch('/firmware/' + image);
+        const response = await fetch('firmware/' + image);
         if (!response.ok) {
           alert('Could not load firmware image');
           return;

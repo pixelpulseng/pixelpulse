@@ -9,6 +9,11 @@
  *   control 0xC0/0xE0, 0x40/0xE1         read/write calibration EEPROM
  *   control 0xC0/0x20|0x21               GPIO get/set
  *   bulk IN 0x81 / OUT 0x02              sample streaming
+ *
+ * CEE v2 hardware (hwVersion "v2..."; the one-off v2b2) speaks the same
+ * protocol with one source-measure channel: channel B is a measure-only
+ * 0-5 V input (no output stage, no current sense), and the channel A
+ * current sense is 0.07 ohm into an MCP6N11 at G=101 (7.07 V/A).
  */
 
 import { Channel, Stream, StreamingDevice } from './streaming-device';
@@ -28,6 +33,7 @@ const CEE_TIMER_CLOCK = 4e6; // 4 MHz
 const CEE_DEFAULT_SAMPLE_TIME = 1 / 10000.0;
 const CEE_CURRENT_GAIN_SCALE = 100000;
 const CEE_DEFAULT_CURRENT_GAIN = Math.round(45 * 0.07 * CEE_CURRENT_GAIN_SCALE);
+const CEE_V2_DEFAULT_CURRENT_GAIN = Math.round(101 * 0.07 * CEE_CURRENT_GAIN_SCALE);
 
 const V_MIN = 0;
 const V_MAX = 5.0;
@@ -69,6 +75,12 @@ export interface CEECalibration {
   current_gain_a: number;
   current_gain_b: number;
   flags: number;
+}
+
+/** v2 boards report hardware versions like "v2b2" (v1 reports "1.0"). */
+export function isV2Hardware(hwVersion: string): boolean {
+  const hw = hwVersion.replace(/\0+$/, '');
+  return hw.startsWith('v2') || hw.startsWith('2.');
 }
 
 function sign12(v: number): number {
@@ -124,6 +136,10 @@ export class CEEDevice extends StreamingDevice {
   readonly channelBV = new Stream('v', 'Voltage B', 'V', V_MIN, V_MAX, 1, V_MAX / 2048, 1);
   readonly channelBI = new Stream('i', 'Current B', 'mA', 0, 0, 2, 1, 2);
 
+  // v2: channel B is input-only. Output mode 0 = this stream can't be sourced.
+  readonly channelBIn = new Channel('b', 'B (input)');
+  readonly channelBInV = new Stream('v', 'Voltage B', 'V', V_MIN, V_MAX, 0, V_MAX / 2048, 1);
+
   cal: CEECalibration = {
     magic: 0,
     offset_a_v: 0, offset_a_i: 0, offset_b_v: 0, offset_b_i: 0,
@@ -135,6 +151,7 @@ export class CEEDevice extends StreamingDevice {
   private _hwversion = '';
   private _fwversion = '';
   private _gitversion = '';
+  private _v2 = false;
 
   private minPer = 100;
   private xmegaPer = 0;
@@ -164,6 +181,11 @@ export class CEEDevice extends StreamingDevice {
     return this.usb.serial;
   }
 
+  /** CEE v2 hardware: single SMU on channel A, channel B measure-only */
+  get isV2(): boolean {
+    return this._v2;
+  }
+
   static async open(device: USBDevice): Promise<CEEDevice> {
     const usb = new UsbTransport(device);
     await usb.open();
@@ -175,6 +197,7 @@ export class CEEDevice extends StreamingDevice {
   private async init(): Promise<void> {
     this._hwversion = await this.usb.controlInString(0xc0, 0x00, 0, 0);
     this._fwversion = await this.usb.controlInString(0xc0, 0x00, 0, 1);
+    this._v2 = isV2Hardware(this._hwversion);
 
     if (this._fwversion >= '1.2') {
       const info = await this.usb.controlIn(0xc0, 0x00, 0, 0xff, 5);
@@ -237,11 +260,12 @@ export class CEEDevice extends StreamingDevice {
 
     await this.setCurrentLimit(this.cal.flags & EEPROM_FLAG_USB_POWER ? DEFAULT_CURRENT_LIMIT : 2000);
 
+    const defaultGain = this._v2 ? CEE_V2_DEFAULT_CURRENT_GAIN : CEE_DEFAULT_CURRENT_GAIN;
     if (this.cal.current_gain_a === 0xffffffff) {
-      this.cal.current_gain_a = CEE_DEFAULT_CURRENT_GAIN;
+      this.cal.current_gain_a = defaultGain;
     }
     if (this.cal.current_gain_b === 0xffffffff) {
-      this.cal.current_gain_b = CEE_DEFAULT_CURRENT_GAIN;
+      this.cal.current_gain_b = defaultGain;
     }
 
     return this.cal;
@@ -282,6 +306,7 @@ export class CEEDevice extends StreamingDevice {
     this.channels = [];
     this.channelA.streams = [];
     this.channelB.streams = [];
+    this.channelBIn.streams = [];
 
     // Store state
     this.xmegaPer = Math.round(sampleTime * CEE_TIMER_CLOCK);
@@ -303,20 +328,25 @@ export class CEEDevice extends StreamingDevice {
       this.channelA.source = makeConstantSource(0, 0);
       this.channelA.streams.push(this.channelAV, this.channelAI);
 
-      this.channels.push(this.channelB);
-      this.channelB.source = makeConstantSource(0, 0);
-      this.channelB.streams.push(this.channelBV, this.channelBI);
+      if (this._v2) {
+        this.channels.push(this.channelBIn);
+        this.channelBIn.streams.push(this.channelBInV);
+      } else {
+        this.channels.push(this.channelB);
+        this.channelB.source = makeConstantSource(0, 0);
+        this.channelB.streams.push(this.channelBV, this.channelBI);
+      }
 
       if (this.rawMode) {
-        this.channelAV.units = this.channelBV.units = 'LSB';
+        this.channelAV.units = this.channelBV.units = this.channelBInV.units = 'LSB';
         this.channelAI.units = this.channelBI.units = 'LSB';
 
-        this.channelAV.min = this.channelBV.min = -100;
-        this.channelAV.max = this.channelBV.max = 2047;
+        this.channelAV.min = this.channelBV.min = this.channelBInV.min = -100;
+        this.channelAV.max = this.channelBV.max = this.channelBInV.max = 2047;
         this.channelAI.min = this.channelBI.min = -2048;
         this.channelAI.max = this.channelBI.max = 2047;
       } else {
-        this.channelAV.units = this.channelBV.units = 'V';
+        this.channelAV.units = this.channelBV.units = this.channelBInV.units = 'V';
         this.channelAI.units = this.channelBI.units = 'mA';
 
         let effectiveLimitA = 2.5 / (this.cal.current_gain_a / CEE_CURRENT_GAIN_SCALE) / this.channelAI.normalGain * 1000;
@@ -325,8 +355,8 @@ export class CEEDevice extends StreamingDevice {
         let effectiveLimitB = 2.5 / (this.cal.current_gain_b / CEE_CURRENT_GAIN_SCALE) / this.channelBI.normalGain * 1000;
         if (effectiveLimitB > this.currentLimit) effectiveLimitB = this.currentLimit;
 
-        this.channelAV.min = this.channelBV.min = V_MIN;
-        this.channelAV.max = this.channelBV.max = V_MAX;
+        this.channelAV.min = this.channelBV.min = this.channelBInV.min = V_MIN;
+        this.channelAV.max = this.channelBV.max = this.channelBInV.max = V_MAX;
         this.channelAI.min = -effectiveLimitA;
         this.channelBI.min = -effectiveLimitB;
         this.channelAI.max = effectiveLimitA;
@@ -335,8 +365,12 @@ export class CEEDevice extends StreamingDevice {
 
       this.channelAV.allocate(this.captureSamples);
       this.channelAI.allocate(this.captureSamples);
-      this.channelBV.allocate(this.captureSamples);
-      this.channelBI.allocate(this.captureSamples);
+      if (this._v2) {
+        this.channelBInV.allocate(this.captureSamples);
+      } else {
+        this.channelBV.allocate(this.captureSamples);
+        this.channelBI.allocate(this.captureSamples);
+      }
     }
 
     this.notifyConfig();
@@ -421,7 +455,7 @@ export class CEEDevice extends StreamingDevice {
     let streamval: number;
     if (stream === this.channelAI) streamval = 0;
     else if (stream === this.channelAV) streamval = 1;
-    else if (stream === this.channelBV) streamval = 2;
+    else if (stream === this.channelBV || stream === this.channelBInV) streamval = 2;
     else if (stream === this.channelBI) streamval = 3;
     else return;
 
@@ -489,11 +523,16 @@ export class CEEDevice extends StreamingDevice {
         } else {
           this.put(this.channelAI, 0);
         }
-        this.put(this.channelBV, (this.cal.offset_b_v + bv) * vFactor / this.channelBV.gain);
-        if ((modeB & 0x3) !== CEEChanMode.DISABLED) {
-          this.put(this.channelBI, (this.cal.offset_b_i + bi) * iFactorB / this.channelBI.gain);
+        if (this._v2) {
+          // No current sense on the v2 input channel
+          this.put(this.channelBInV, (this.cal.offset_b_v + bv) * vFactor / this.channelBInV.gain);
         } else {
-          this.put(this.channelBI, 0);
+          this.put(this.channelBV, (this.cal.offset_b_v + bv) * vFactor / this.channelBV.gain);
+          if ((modeB & 0x3) !== CEEChanMode.DISABLED) {
+            this.put(this.channelBI, (this.cal.offset_b_i + bi) * iFactorB / this.channelBI.gain);
+          } else {
+            this.put(this.channelBI, 0);
+          }
         }
         this.sampleDone();
       }
@@ -505,6 +544,9 @@ export class CEEDevice extends StreamingDevice {
   }
 
   override async setOutput(channel: Channel, source: OutputSource): Promise<void> {
+    if (!channel.streams.some((s) => s.outputMode !== 0)) {
+      throw new Error(`Channel ${channel.id} has no output`);
+    }
     source.initialize(this.capture_o, channel.source);
     channel.source = source;
     channel.source.startSample = this.capture_o + 1;
@@ -536,11 +578,11 @@ export class CEEDevice extends StreamingDevice {
 
   private fillOutTransfer(buf: Uint8Array): void {
     const srcA = this.channelA.source;
-    const srcB = this.channelB.source;
+    const srcB = this.channelB.source; // null on v2: sent as DISABLED
 
-    if (srcA && srcB) {
+    if (srcA) {
       const modeA = srcA.mode;
-      const modeB = srcB.mode;
+      const modeB = srcB ? srcB.mode : CEEChanMode.DISABLED;
 
       for (let p = 0; p < this.packetsPerTransfer; p++) {
         const base = p * OUT_PACKET_SIZE;
@@ -549,7 +591,7 @@ export class CEEDevice extends StreamingDevice {
 
         for (let i = 0; i < OUT_SAMPLES_PER_PACKET; i++) {
           const a = this.encodeOut(modeA, srcA.getValue(this.capture_o, this.sampleTime), this.cal.current_gain_a);
-          const b = this.encodeOut(modeB, srcB.getValue(this.capture_o, this.sampleTime), this.cal.current_gain_b);
+          const b = srcB ? this.encodeOut(modeB, srcB.getValue(this.capture_o, this.sampleTime), this.cal.current_gain_b) : 0;
           const s = base + 2 + i * 3;
           buf[s + 0] = a & 0xff;
           buf[s + 1] = b & 0xff;

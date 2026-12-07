@@ -56,7 +56,7 @@ export interface CEEDeviceInfo extends DeviceInfo {
 export interface ChannelInfo {
   id: string;
   displayName: string;
-  output: OutputSource;
+  output?: OutputSource; // absent for measure-only channels
   streams: Record<string, StreamInfo>;
 }
 
@@ -291,7 +291,9 @@ export class Channel {
   constructor(info: ChannelInfo, public parent: CEEDevice) {
     this.id = info.id;
     this.displayName = info.displayName;
-    this.source = info.output;
+    // Nonolith Connect omits `output` for measure-only channels (CEE v2
+    // channel B); mode -1 matches no stream, so nothing renders as driving.
+    this.source = info.output ?? { mode: -1, source: 'constant', value: 0 };
 
     for (const [streamId, streamInfo] of Object.entries(info.streams)) {
       this.streams[streamId] = new Stream(streamInfo, this);
