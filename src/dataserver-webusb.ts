@@ -298,7 +298,9 @@ export class USBCEEDevice extends CEEDevice {
       channels[ch.id] = {
         id: ch.id,
         displayName: ch.displayName,
-        output: (ch.source?.describe() ?? { mode: 0, source: 'constant', value: 0 }) as OutputSource,
+        // No source = measure-only channel (CEE v2 channel B). Mode -1 matches
+        // no stream's outputMode, the same sentinel the audio mic uses.
+        output: (ch.source?.describe() ?? { mode: -1, source: 'constant', value: 0 }) as OutputSource,
         streams,
       };
     }

@@ -777,8 +777,9 @@ class StreamView {
     });
     this.sourceHead.appendChild(this.sourceModeSel.el);
 
-    // M1K: mode is selected at the channel level instead
-    if ((server.device as CEEDevice).model === 'com.analogdevices.m1k') {
+    // M1K: mode is selected at the channel level instead. Streams that can't
+    // be sourced (outputMode 0: CEE v2 channel B, audio mic) are measure-only.
+    if ((server.device as CEEDevice).model === 'com.analogdevices.m1k' || Number(stream.outputMode) === 0) {
       this.sourceModeSel.el.style.display = 'none';
     }
 
