@@ -32,6 +32,9 @@ const COLORS: [number, number, number][][] = [
 ];
 
 const GAIN_OPTIONS = [1, 2, 4, 8, 16, 32, 64];
+// Current streams already run the CEE's ADC at 2x for their nominal range
+// (normalGain 2), so the XMEGA's 64x maximum is 32x relative to that.
+const CURRENT_GAIN_OPTIONS = [1, 2, 4, 8, 16, 32];
 
 // --- Pixelpulse state (module-level) ---
 
@@ -805,7 +808,7 @@ class StreamView {
     }
 
     // Gain selector
-    if (stream.id === 'v' && (server.device as CEEDevice).hasGain) {
+    if ((stream.id === 'v' || stream.id === 'i') && (server.device as CEEDevice).hasGain) {
       this.gainOpts = document.createElement('select');
       this.gainOpts.className = 'gainopts';
       aside.appendChild(this.gainOpts);
@@ -813,7 +816,7 @@ class StreamView {
         stream.setGain(parseInt(this.gainOpts!.value));
       });
 
-      for (const g of GAIN_OPTIONS) {
+      for (const g of stream.id === 'i' ? CURRENT_GAIN_OPTIONS : GAIN_OPTIONS) {
         const opt = document.createElement('option');
         opt.value = String(g);
         opt.innerHTML = `${g}&times;`;
